@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Infin.lin 美業計算機 v1.0.2</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap');
+        
+        body { 
+            font-family: 'Noto Sans TC', sans-serif; 
+            background-color: #FFF9F5; 
+            margin: 0; 
+            color: #7A6A6A;
+            -webkit-tap-highlight-color: transparent;
+            overflow-x: hidden;
+            width: 100vw;
+        }
+
+        .glass-header {
+            background: rgba(255, 255, 255, 0.8);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border-bottom: 1px solid rgba(233, 183, 183, 0.2);
+        }
+
+        .discount-popup {
+            animation: slideUp 0.3s ease-out;
+        }
+
+        @keyframes slideUp {
+            from { transform: translateY(100%); }
+            to { transform: translateY(0); }
+        }
+
+        .toast-in {
+            animation: toastIn 0.3s cubic-bezier(0.18, 0.89, 0.32, 1.28) forwards;
+        }
+
+        @keyframes toastIn {
+            from { transform: translate(-50%, 20px); opacity: 0; }
+            to { transform: translate(-50%, 0); opacity: 1; }
+        }
+
+        input::-webkit-outer-spin-button,
+        input::-webkit-inner-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+
+        input[type=number] {
+            -moz-appearance: textfield;
+        }
+
+        .container-box {
+            max-width: 100%;
+            overflow-x: hidden;
+        }
+
+        input::placeholder {
+            color: #D1C4C4;
+            opacity: 0.6;
+        }
+
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore-compat.js"></script>
+
+    <script type="text/babel">
+        const { useState, useEffect, useMemo } = React;
+
+        // Firebase 初始化與配置
+        let auth, db;
+        try {
+            const firebaseConfig = JSON.parse(__firebase_config);
+            if (!firebase.apps.length) {
+                const app = firebase.initializeApp(firebaseConfig);
+                auth = firebase.auth();
+                db = firebase.firestore();
+            } else {
+                auth = firebase.auth();
+                db = firebase.firestore();
+            }
+            // 啟用離線資料持久化，確保載入更順暢
+            db.enablePersistence().catch(() => {});
+        } catch (e) { console.error("Firebase Init Error", e); }
+
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'nail-mobile-v1';
+
+        const Icon = ({ name, className = "w-5 h-5" }) => {
+            const icons = {
+                edit: <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>,
+                check: <polyline points="20 6 9 17 4 12"/>,
+                trash: <path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>,
+                gift: (
+                    <React.Fragment>
+                        <polyline points="20 12 20 22 4 22 4 12"/>
+                        <rect x="2" y="7" width="20" height="5"/>
+                        <line x1="12" y1="22" x2="12" y2="7"/>
+                        <path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"/>
+                        <path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/>
+                    </React.Fragment>
+                ),
+                share: <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8M16 6l-4-4-4 4M12 2v13"/>,
+                close: (
+                    <React.Fragment>
+                        <line x1="18" y1="6" x2="6" y2="18"/>
+                        <line x1="6" y1="6" x2="18" y2="18"/>
+                    </React.Fragment>
+                ),
+                percent: (
+                    <React.Fragment>
+                        <line x1="19" y1="5" x2="5" y2="19"/>
+                        <circle cx="6.5" cy="6.5" r="2.5"/>
+                        <circle cx="17.5" cy="17.5" r="2.5"/>
+                    </React.Fragment>
+                ),
+                plus: (
+                    <React.Fragment>
+                        <line x1="12" y1="5" x2="12" y2="19"/>
+                        <line x1="5" y1="12" x2="19" y2="12"/>
+                    </React.Fragment>
+                ),
+                minus: (
+                    <React.Fragment>
+                        <line x1="5" y1="12" x2="19" y2="12"/>
+                    </React.Fragment>
+                ),
+                chevronUp: <polyline points="18 15 12 9 6 15"/>,
+                chevronDown: <polyline points="6 9 12 15 18 9"/>
+            };
+            return (
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className={className}>
+                    {icons[name]}
+                </svg>
+            );
+        };
+
+        const App = () => {
+            const [user, setUser] = useState(null);
+            const [groups, setGroups] = useState([]);
+            const [shopName, setShopName] = useState('My Studio');
+            const [isEditing, setIsEditing] = useState(false);
+            const [selectedItems, setSelectedItems] = useState({});
+            const [discount, setDiscount] = useState(1);
+            const [showDiscountMenu, setShowDiscountMenu] = useState(false);
+            const [showCopyToast, setShowCopyToast] = useState(false);
+            const [loading, setLoading] = useState(true);
+
+            // 1. 處理身份驗證
+            useEffect(() => {
+                const initAuth = async () => {
+                    try {
+                        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                            await auth.signInWithCustomToken(__initial_auth_token);
+                        } else {
+                            await auth.signInAnonymously();
+                        }
+                    } catch (err) {
+                        console.error("Auth error", err);
+                    }
+                };
+                initAuth();
+                const unsubscribe = auth.onAuthStateChanged(u => setUser(u));
+                return () => unsubscribe();
+            }, []);
+
+            // 2. 獲取資料 (使用 includeMetadataChanges 確保即使是本地緩存也能即時響應)
+            useEffect(() => {
+                if (!user) return;
+                const docRef = db.doc(`artifacts/${appId}/users/${user.uid}/settings/data`);
+                
+                const unsub = docRef.onSnapshot({ includeMetadataChanges: true }, doc => {
+                    if (doc.exists) {
+                        const data = doc.data();
+                        setGroups(data.groups || []);
+                        setShopName(data.shopName || 'My Studio');
+                    } else {
+                        const defaultData = { 
+                            shopName: 'Infin.lin Studio', 
+                            groups: [{ id: 'g1', name: '基礎服務', items: [{ id: 'i1', name: '單色凝膠', price: 800 }] }] 
+                        };
+                        setGroups(defaultData.groups);
+                        setShopName(defaultData.shopName);
+                        docRef.set(defaultData);
+                    }
+                    setLoading(false);
+                }, (err) => {
+                    console.error("Firestore Error:", err);
+                    setLoading(false);
+                });
+                return () => unsub();
+            }, [user]);
+
+            const handleSave = async () => {
+                if (!user) return;
+                try {
+                    const dataToSave = { 
+                        groups: groups.map(g => ({
+                            ...g,
+                            items: (g.items || []).map(i => ({
+                                id: i.id,
+                                name: i.name,
+                                price: i.price === '' ? 0 : Number(i.price)
+                            }))
+                        })), 
+                        shopName,
+                        lastUpdated: Date.now() // 強制標記更新時間
+                    };
+                    await db.doc(`artifacts/${appId}/users/${user.uid}/settings/data`).set(dataToSave, { merge: true });
+                    setIsEditing(false);
+                } catch (e) {
+                    console.error("Save failed:", e);
+                }
+            };
+
+            const moveGroup = (index, direction) => {
+                const newGroups = [...groups];
+                const targetIndex = index + direction;
+                if (targetIndex < 0 || targetIndex >= newGroups.length) return;
+                [newGroups[index], newGroups[targetIndex]] = [newGroups[targetIndex], newGroups[index]];
+                setGroups(newGroups);
+            };
+
+            const toggleItem = (id) => {
+                if (isEditing) return;
+                setSelectedItems(prev => {
+                    const next = { ...prev };
+                    if (next[id]) delete next[id];
+                    else next[id] = 1;
+                    return next;
+                });
+            };
+
+            const updateCount = (e, id, delta) => {
+                e.stopPropagation();
+                if (isEditing) return;
+                setSelectedItems(prev => {
+                    const current = prev[id] || 0;
+                    const nextCount = current + delta;
+                    if (nextCount <= 0) {
+                        const { [id]: _, ...rest } = prev;
+                        return rest;
+                    }
+                    return { ...prev, [id]: nextCount };
+                });
+            };
+
+            const updateItemPrice = (groupId, itemId, val) => {
+                setGroups(groups.map(g => g.id === groupId ? {
+                    ...g, 
+                    items: g.items.map(i => i.id === itemId ? {...i, price: val} : i)
+                } : g));
+            };
+
+            const originalTotal = useMemo(() => {
+                let t = 0;
+                groups.forEach(g => (g.items || []).forEach(i => {
+                    if (selectedItems[i.id]) t += (Number(i.price) || 0) * selectedItems[i.id];
+                }));
+                return t;
+            }, [groups, selectedItems]);
+
+            const discountedTotal = Math.round(originalTotal * discount);
+
+            const handleCopy = () => {
+                const summaryLines = [];
+                if (discount < 1) {
+                    summaryLines.push(`原價總計: $${originalTotal.toLocaleString()}`);
+                    summaryLines.push(`活動折扣: ${discount * 10}折`);
+                }
+                summaryLines.push(`💰 總計: $${discountedTotal.toLocaleString()}`);
+
+                const text = `✨ 【${shopName}】 ✨\n────────────────\n` + 
+                    groups.map(g => {
+                        const sel = (g.items || []).filter(i => selectedItems[i.id]);
+                        if (!sel.length) return '';
+                        return `\n∞ ${g.name}\n` + sel.map(i => `  ▫️ ${i.name} x${selectedItems[i.id]}: $${(i.price * selectedItems[i.id]).toLocaleString()}`).join('\n');
+                    }).filter(s => s !== '').join('') + 
+                    `\n\n────────────────\n${summaryLines.join('\n')}\n\n期待再次為您服務！`;
+                
+                const el = document.createElement('textarea');
+                el.value = text;
+                document.body.appendChild(el);
+                el.select();
+                document.execCommand('copy');
+                document.body.removeChild(el);
+
+                setShowCopyToast(true);
+                setTimeout(() => setShowCopyToast(false), 2500);
+            };
+
+            if (loading) return <div className="h-screen flex items-center justify-center text-[#E9B7B7] font-bold italic tracking-widest animate-pulse">SYNCING DATA...</div>;
+
+            return (
+                <div className="flex flex-col min-h-screen pb-10 container-box">
+                    <header className="glass-header sticky top-0 z-30 px-5 py-4 flex justify-between items-center">
+                        <div className="flex-1 mr-4 overflow-hidden">
+                            {isEditing ? (
+                                <input className="bg-transparent text-xl font-black text-[#7A6A6A] border-b-2 border-[#E9B7B7] outline-none w-full" value={shopName} onChange={e => setShopName(e.target.value)} placeholder="店名" />
+                            ) : (
+                                <h1 className="text-xl font-black text-[#7A6A6A] truncate">{shopName}</h1>
+                            )}
+                            <p className="text-[10px] font-bold text-[#E9B7B7] tracking-widest uppercase">Price Estimator</p>
+                        </div>
+                        <button onClick={() => isEditing ? handleSave() : setIsEditing(true)} className={`p-3 rounded-2xl flex-shrink-0 shadow-sm transition-all active:scale-90 ${isEditing ? 'bg-[#7A6A6A] text-white' : 'bg-[#FDF2F2] text-[#E9B7B7]'}`}>
+                            <Icon name={isEditing ? "check" : "edit"} />
+                        </button>
+                    </header>
+
+                    <main className="px-5 pt-6 flex-1">
+                        {!isEditing && (
+                            <div className="bg-gradient-to-br from-[#E9B7B7] to-[#D9A7A7] rounded-[2.5rem] p-6 mb-8 text-white shadow-xl shadow-[#E9B7B7]/30 flex justify-between items-center gap-4">
+                                <div className="flex-1 min-w-0">
+                                    <p className="text-[10px] font-bold opacity-80 uppercase tracking-widest mb-1">Total Amount</p>
+                                    <div className="flex items-baseline gap-1 overflow-hidden">
+                                        <span className="text-3xl sm:text-4xl font-black truncate">${discountedTotal.toLocaleString()}</span>
+                                        {discount < 1 && <span className="text-[10px] line-through opacity-60 ml-1 flex-shrink-0">${originalTotal.toLocaleString()}</span>}
+                                    </div>
+                                </div>
+                                <div className="flex flex-col gap-2 w-28 sm:w-32 flex-shrink-0">
+                                    <button onClick={() => setShowDiscountMenu(true)} className="bg-white/20 backdrop-blur-md h-10 sm:h-12 rounded-2xl border border-white/30 flex items-center justify-center gap-2 active:scale-95 transition-all">
+                                        <Icon name="percent" className="w-3 h-3 sm:w-4 sm:h-4" />
+                                        <span className="text-xs sm:text-sm font-black">{discount === 1 ? '打折' : `${discount * 10}折`}</span>
+                                    </button>
+                                    <button onClick={handleCopy} className="bg-white text-[#E9B7B7] h-10 sm:h-12 rounded-2xl font-black text-[10px] sm:text-xs flex items-center justify-center gap-2 shadow-md active:scale-95 transition-all">
+                                        <Icon name="share" className="w-3 h-3 sm:w-4 sm:h-4" /> 分享明細
+                                    </button>
+                                </div>
+                            </div>
+                        )}
+
+                        <div className="space-y-10 mb-32">
+                            {groups.map((group, gIdx) => (
+                                <div key={group.id} className="space-y-4">
+                                    <div className="flex justify-between items-center px-1">
+                                        {isEditing ? (
+                                            <div className="flex gap-2 flex-1 items-center">
+                                                <div className="flex flex-col gap-1 mr-1">
+                                                    <button onClick={() => moveGroup(gIdx, -1)} className={`p-1 rounded bg-gray-100 text-[#7A6A6A] ${gIdx === 0 ? 'opacity-20 pointer-events-none' : 'active:bg-gray-200'}`}><Icon name="chevronUp" className="w-3 h-3"/></button>
+                                                    <button onClick={() => moveGroup(gIdx, 1)} className={`p-1 rounded bg-gray-100 text-[#7A6A6A] ${gIdx === groups.length - 1 ? 'opacity-20 pointer-events-none' : 'active:bg-gray-200'}`}><Icon name="chevronDown" className="w-3 h-3"/></button>
+                                                </div>
+                                                <input className="bg-white rounded-xl px-4 py-2 text-sm font-bold shadow-sm w-full outline-none focus:ring-1 ring-[#E9B7B7]" value={group.name} onChange={e => setGroups(groups.map(g => g.id === group.id ? {...g, name: e.target.value} : g))} placeholder="分類名稱" />
+                                                <button onClick={() => setGroups(groups.filter(g => g.id !== group.id))} className="text-red-300 p-2 flex-shrink-0 active:text-red-500"><Icon name="trash"/></button>
+                                            </div>
+                                        ) : (
+                                            <h2 className="text-lg font-black text-[#7A6A6A] border-l-4 border-[#E9B7B7] pl-3 truncate">{group.name}</h2>
+                                        )}
+                                    </div>
+
+                                    <div className="grid gap-3">
+                                        {(group.items || []).map(item => (
+                                            <div 
+                                                key={item.id} 
+                                                onClick={() => toggleItem(item.id)}
+                                                className={`p-4 rounded-[2rem] border transition-all duration-300 ${selectedItems[item.id] && !isEditing ? 'bg-white border-[#E9B7B7] shadow-lg translate-y-[-2px]' : 'bg-white/60 border-transparent shadow-sm'}`}
+                                            >
+                                                <div className="flex justify-between items-center gap-2">
+                                                    <div className="flex-1 min-w-0">
+                                                        {isEditing ? (
+                                                            <input 
+                                                                className="font-bold bg-transparent border-b border-dashed border-[#E9B7B7] outline-none w-full mb-2" 
+                                                                value={item.name} 
+                                                                onChange={e => setGroups(groups.map(g => g.id === group.id ? {...g, items: g.items.map(i => i.id === item.id ? {...i, name: e.target.value} : i)} : g))} 
+                                                                placeholder="項目名稱"
+                                                            />
+                                                        ) : (
+                                                            <div className="flex items-center gap-2 overflow-hidden">
+                                                                <span className={`font-bold truncate ${selectedItems[item.id] ? 'text-[#7A6A6A]' : 'text-[#A09090]'}`}>{item.name}</span>
+                                                                {selectedItems[item.id] > 1 && <span className="bg-[#E9B7B7] text-white text-[10px] px-2 py-0.5 rounded-full font-black flex-shrink-0 animate-in zoom-in-50">x{selectedItems[item.id]}</span>}
+                                                            </div>
+                                                        )}
+                                                        <div className="flex items-center gap-2">
+                                                            {isEditing ? (
+                                                                <div className="flex items-center gap-2 w-full">
+                                                                    <div className="relative flex-1">
+                                                                        <span className="absolute left-0 top-1/2 -translate-y-1/2 text-[#E9B7B7] font-black text-xs">$</span>
+                                                                        <input 
+                                                                            type="number" 
+                                                                            inputmode="decimal"
+                                                                            className="text-[#E9B7B7] font-black w-full pl-3 bg-transparent outline-none text-sm" 
+                                                                            value={item.price} 
+                                                                            onChange={e => updateItemPrice(group.id, item.id, e.target.value)}
+                                                                            onFocus={(e) => { if(Number(e.target.value) === 0) updateItemPrice(group.id, item.id, ''); }}
+                                                                            onBlur={(e) => { if(e.target.value === '') updateItemPrice(group.id, item.id, 0); }}
+                                                                            placeholder="0"
+                                                                        />
+                                                                    </div>
+                                                                    <button 
+                                                                        onClick={(e) => {
+                                                                            e.stopPropagation();
+                                                                            const currentPrice = item.price === '' ? 0 : Number(item.price);
+                                                                            updateItemPrice(group.id, item.id, currentPrice === 0 ? 800 : 0);
+                                                                        }}
+                                                                        className={`p-2 rounded-xl border transition-colors flex-shrink-0 ${Number(item.price) === 0 ? 'bg-[#A5D6A7] text-white border-[#A5D6A7]' : 'bg-white text-[#E9B7B7] border-[#FEE2E2]'}`}
+                                                                    >
+                                                                        <Icon name="gift" className="w-4 h-4" />
+                                                                    </button>
+                                                                </div>
+                                                            ) : (
+                                                                <span className="text-sm font-black text-[#E9B7B7]">{Number(item.price) === 0 ? '招待 🎁' : `$${Number(item.price).toLocaleString()}`}</span>
+                                                            )}
+                                                        </div>
+                                                    </div>
+                                                    
+                                                    {!isEditing && selectedItems[item.id] && (
+                                                        <div className="flex items-center gap-1 bg-[#FDF2F2] rounded-full p-1 border border-[#FEE2E2] flex-shrink-0 animate-in fade-in slide-in-from-right-2">
+                                                            <button onClick={(e) => updateCount(e, item.id, -1)} className="w-8 h-8 flex items-center justify-center text-[#E9B7B7] active:scale-75 transition-transform"><Icon name="minus" className="w-3 h-3"/></button>
+                                                            <span className="w-4 text-center text-[10px] font-black text-[#7A6A6A]">{selectedItems[item.id]}</span>
+                                                            <button onClick={(e) => updateCount(e, item.id, 1)} className="w-8 h-8 flex items-center justify-center text-[#E9B7B7] active:scale-75 transition-transform"><Icon name="plus" className="w-3 h-3"/></button>
+                                                        </div>
+                                                    )}
+
+                                                    {isEditing && (
+                                                        <button onClick={(e) => { e.stopPropagation(); setGroups(groups.map(g => g.id === group.id ? {...g, items: g.items.filter(i => i.id !== item.id)} : g)); }} className="p-2 text-red-200 flex-shrink-0 active:text-red-400"><Icon name="close"/></button>
+                                                    )}
+                                                </div>
+                                            </div>
+                                        ))}
+                                        {isEditing && <button onClick={() => setGroups(groups.map(g => g.id === group.id ? {...g, items: [...(g.items || []), {id: Date.now().toString(), name: '', price: 0}]} : g))} className="py-3 border-2 border-dashed border-[#E9B7B7] rounded-[2rem] text-[#E9B7B7] font-black text-xs hover:bg-[#FDF2F2] transition-colors active:scale-95">增加項目</button>}
+                                    </div>
+                                </div>
+                            ))}
+                            {isEditing && <button onClick={() => setGroups([...groups, {id: Date.now().toString(), name: '新服務分類', items: []}])} className="w-full py-4 bg-[#E9B7B7] text-white rounded-[2rem] font-black shadow-lg active:scale-95 transition-all">建立新分類</button>}
+                        </div>
+                    </main>
+
+                    {showDiscountMenu && (
+                        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 backdrop-blur-sm" onClick={() => setShowDiscountMenu(false)}>
+                            <div className="discount-popup bg-white w-full rounded-t-[3rem] p-8 pb-12 shadow-2xl" onClick={e => e.stopPropagation()}>
+                                <div className="w-12 h-1.5 bg-gray-200 rounded-full mx-auto mb-6"></div>
+                                <h3 className="text-center font-black text-[#7A6A6A] mb-6">選擇活動折扣</h3>
+                                <div className="flex gap-3 overflow-x-auto no-scrollbar pb-4 -mx-4 px-4">
+                                    {[1, 0.95, 0.9, 0.85, 0.8, 0.7].map(val => (
+                                        <button 
+                                            key={val}
+                                            onClick={() => { setDiscount(val); setShowDiscountMenu(false); }}
+                                            className={`flex-shrink-0 w-24 h-24 rounded-3xl flex flex-col items-center justify-center gap-1 transition-all ${discount === val ? 'bg-[#E9B7B7] text-white shadow-lg shadow-[#E9B7B7]/30' : 'bg-[#FFF9F5] text-[#7A6A6A]'}`}
+                                        >
+                                            <span className="text-2xl font-black">{val === 1 ? '原價' : `${val * 10}折`}</span>
+                                            <span className="text-[10px] opacity-60">{val === 1 ? 'No Discount' : `OFF ${Math.round((1-val)*100)}%`}</span>
+                                        </button>
+                                    ))}
+                                </div>
+                                <button onClick={() => setShowDiscountMenu(false)} className="w-full mt-4 py-4 bg-gray-100 text-[#7A6A6A] rounded-2xl font-bold">取消</button>
+                            </div>
+                        </div>
+                    )}
+
+                    {!isEditing && (
+                        <div className="fixed bottom-10 left-0 right-0 px-10 flex justify-center pointer-events-none">
+                            <button onClick={() => setSelectedItems({})} className="pointer-events-auto bg-[#7A6A6A] text-white px-8 py-3 rounded-full font-black text-xs shadow-xl active:scale-95 transition-all">
+                                RESET ALL
+                            </button>
+                        </div>
+                    )}
+
+                    {showCopyToast && (
+                        <div className="fixed top-10 left-1/2 z-[100] toast-in w-[90%] max-w-sm">
+                            <div className="bg-[#7A6A6A] text-white px-6 py-4 rounded-3xl shadow-2xl flex items-center gap-3 border border-white/20">
+                                <div className="bg-white/20 p-1.5 rounded-full flex-shrink-0">
+                                    <Icon name="check" className="w-4 h-4" />
+                                </div>
+                                <span className="text-xs sm:text-sm font-black tracking-wider leading-tight">
+                                    複製成功！快去貼給客人吧！
+                                </span>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
